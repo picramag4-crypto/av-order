@@ -3,31 +3,12 @@ if (tg) { tg.ready(); tg.expand(); }
 
 let menu = [];
 let cart = [];
-let selectedCategory = "🍂 Осеннее меню";
-const autumnItems = [
-  "Бургер «Чикен Бекон»",
-  "Картофель фри с беконом и соусом на выбор",
-  "Бургер «Чили Моцарелла»",
-  "Фалафель-Бургер «АВ»",
-  "Салат «Чикен Барбекю»",
-  "Тыквенный крем-суп с жареными креветками",
-  "Драники с лососем",
-  "Паста с креветками и соусом песто",
-  "Тарталетка «Яблоко-Корица»",
-  "Чай «Облепиха-Апельсин»",
-  "Какао с маршмеллоу",
-  "Тыквенный Раф",
-  "Кленовый латте",
-  "Раф «Синнабон»",
-  "Глинтвейн Безалкогольный",
-  "Чай Ягодный осенний",
-  "Бамбл Вишневый"
-];
+let selectedCategory = "";
 let modalItem = null;
 let modalOptionIndex = 0;
 
-
 const rub = n => n.toLocaleString("ru-RU") + " ₽";
+
 function lunchDiscountActive() {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Moscow",
@@ -123,7 +104,6 @@ function updatePromoTimer() {
     String(seconds).padStart(2, "0");
 }
 
-
 let loyaltyPoints = 0;
 
 function getMaxRedeem() {
@@ -134,8 +114,6 @@ function getMaxRedeem() {
     0
   );
 
-  // При списании бонусов обеденная скидка не действует.
-  // Поэтому лимит рассчитываем от полной стоимости товаров.
   const maxByOrder = Math.floor(subtotal * 0.2);
 
   return Math.min(balance, maxByOrder);
@@ -152,7 +130,6 @@ function getRedeemAmount() {
   return Math.min(requested, getMaxRedeem());
 }
 
-
 function getGoodsSubtotal() {
   const subtotal = cart.reduce(
     (sum, item) => sum + item.price * item.qty,
@@ -165,8 +142,6 @@ function getGoodsSubtotal() {
     Math.floor(Number(redeemInput?.value) || 0)
   );
 
-  // Если клиент хочет списать баллы,
-  // обеденная скидка не применяется.
   if (requested > 0) {
     return subtotal;
   }
@@ -175,8 +150,6 @@ function getGoodsSubtotal() {
     ? subtotal - Math.round(subtotal * 0.2)
     : subtotal;
 }
-
-
 
 async function loadLoyalty() {
   if (!tg?.initData) return;
@@ -194,36 +167,35 @@ async function loadLoyalty() {
     }
 
     loyaltyPoints = Math.max(0, Number(data.points) || 0);
-    
-const balance = document.getElementById("loyaltyBalance");
-const maxRedeem = document.getElementById("loyaltyMaxRedeem");
 
-if (balance) {
-  balance.textContent = loyaltyPoints + " ₽";
-}
+    const balance = document.getElementById("loyaltyBalance");
+    const maxRedeem = document.getElementById("loyaltyMaxRedeem");
 
-if (maxRedeem) {
-  maxRedeem.textContent =
-    "Сейчас можно списать до " + getMaxRedeem() + " ₽";
-}
+    if (balance) {
+      balance.textContent = loyaltyPoints + " ₽";
+    }
 
-updateCart();
+    if (maxRedeem) {
+      maxRedeem.textContent =
+        "Сейчас можно списать до " + getMaxRedeem() + " ₽";
+    }
 
+    updateCart();
 
     const card = document.getElementById("loyaltyCard");
-const hint = document.getElementById("loyaltyHint");
+    const hint = document.getElementById("loyaltyHint");
 
     if (card) card.classList.remove("hidden");
-    
 
     if (hint) {
       hint.textContent = "Бонусами можно оплатить до 20% стоимости товаров.";
     }
 
-    } catch (error) {
+  } catch (error) {
     console.error("Loyalty error:", error);
   }
 }
+
 async function loadLoyaltyHistory() {
   const list = document.getElementById("loyaltyHistoryList");
   const panel = document.getElementById("loyaltyHistoryPanel");
@@ -290,58 +262,81 @@ async function loadLoyaltyHistory() {
       row.append(info, amount);
       list.appendChild(row);
     });
+
   } catch (error) {
     console.error("Loyalty history error:", error);
     list.textContent = "Ошибка загрузки истории. Попробуйте позже.";
   }
 }
-    
-async function boot(){
-  menu = await fetch("menu.json").then(r=>r.json());
-  renderCategories();
-  renderMenu();
-  bind();
-  bindLoyaltyRules();
-  const promo = document.getElementById("lunchPromo");
 
-if (promo) {
-  promo.classList.toggle("hidden", !lunchDiscountActive());
+async function boot() {
+  try {
+    menu = await fetch("menu.json").then(r => r.json());
+
+    if (!Array.isArray(menu)) {
+      throw new Error("menu.json не содержит массив товаров");
+    }
+
+    selectedCategory = menu[0]?.category || "";
+
+    renderCategories();
+    renderMenu();
+    bind();
+    bindLoyaltyRules();
+
+    const promo = document.getElementById("lunchPromo");
+
+    if (promo) {
+      promo.classList.toggle("hidden", !lunchDiscountActive());
+    }
+
+    updatePromoTimer();
+    setInterval(updatePromoTimer, 1000);
+
+    loadLoyalty();
+
+  } catch (error) {
+    console.error("Ошибка загрузки магазина:", error);
+  }
 }
-  updatePromoTimer();
-setInterval(updatePromoTimer, 1000);
-  loadLoyalty();
-}
-function categories(){
-  return ["🍂 Осеннее меню", ...[...new Set(menu.map(x=>x.category))]];
+
+function categories() {
+  return [...new Set(menu.map(x => x.category).filter(Boolean))];
 }
 
-function renderCategories(){
-  const box=document.getElementById("categories");
-  box.innerHTML="";
+function renderCategories() {
+  const box = document.getElementById("categories");
+  if (!box) return;
 
-  categories().forEach(c=>{
-    const b=document.createElement("button");
-    b.textContent=c;
-    b.className=c===selectedCategory?"active":"";
+  box.innerHTML = "";
 
-    b.onclick=()=>{
-      selectedCategory=c;
+  categories().forEach(c => {
+    const b = document.createElement("button");
+    b.textContent = c;
+    b.className = c === selectedCategory ? "active" : "";
+
+    b.onclick = () => {
+      selectedCategory = c;
       renderCategories();
       renderMenu();
-      window.scrollTo({top:0,behavior:"smooth"});
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+      });
     };
 
     box.appendChild(b);
   });
 }
 
-function renderMenu(){
+function renderMenu() {
   const box = document.getElementById("menu");
+  if (!box) return;
+
   box.innerHTML = "";
 
-  const items = selectedCategory === "🍂 Осеннее меню"
-    ? menu.filter(x => autumnItems.includes(x.name))
-    : menu.filter(x => x.category === selectedCategory);
+  const items = menu.filter(x => x.category === selectedCategory);
 
   items.forEach(item => {
     const card = document.createElement("article");
@@ -365,6 +360,7 @@ function renderMenu(){
         (item.options ? "от " : "") +
         rub(newPrice) +
         '</span>';
+
     } else {
       priceHtml =
         (item.options ? "от " : "") +
@@ -402,25 +398,25 @@ function renderMenu(){
   });
 }
 
-function openItem(item){
-  modalItem=item;
-  modalOptionIndex=0;
+function openItem(item) {
+  modalItem = item;
+  modalOptionIndex = 0;
 
-  document.getElementById("modalTitle").textContent=item.name;
-  document.getElementById("modalDesc").textContent=item.description||"";
+  document.getElementById("modalTitle").textContent = item.name;
+  document.getElementById("modalDesc").textContent = item.description || "";
 
-  const opts=document.getElementById("modalOptions");
-  opts.innerHTML="";
+  const opts = document.getElementById("modalOptions");
+  opts.innerHTML = "";
 
-  if(item.options){
-    item.options.forEach((o,i)=>{
-      const label=document.createElement("label");
-      label.className="option";
+  if (item.options) {
+    item.options.forEach((o, i) => {
+      const label = document.createElement("label");
+      label.className = "option";
 
-      label.innerHTML=
-        `<input type="radio" name="itemOption" ${i===0?"checked":""}> ${o.label} — ${rub(o.price)}`;
+      label.innerHTML =
+        `<input type="radio" name="itemOption" ${i === 0 ? "checked" : ""}> ${o.label} — ${rub(o.price)}`;
 
-      label.querySelector("input").onchange=()=>modalOptionIndex=i;
+      label.querySelector("input").onchange = () => modalOptionIndex = i;
       opts.appendChild(label);
     });
   }
@@ -428,36 +424,23 @@ function openItem(item){
   document.getElementById("modal").classList.remove("hidden");
 }
 
-function openQuickPick(name){
+function openQuickPick(name) {
   let item = menu.find(x => x.name === name);
 
-  if(!item){
-    item = menu.find(x =>
-      x.name.includes("Чили Моцарелла") &&
-      name.includes("Чили Моцарелла")
-    );
-  }
-
-  if(!item){
-    item = menu.find(x =>
-      x.name.includes("Чикен Бекон") &&
-      name.includes("Чикен Бекон")
-    );
-  }
-
-  if(!item){
+  if (!item) {
     alert("Позиция временно недоступна");
     return;
   }
 
   openItem(item);
 }
-function addModalItem(){
-  const option=modalItem.options?.[modalOptionIndex];
-  const key=modalItem.name+"__"+(option?.label||"");
-  const found=cart.find(x=>x.key===key);
 
-  if(found) {
+function addModalItem() {
+  const option = modalItem.options?.[modalOptionIndex];
+  const key = modalItem.name + "__" + (option?.label || "");
+  const found = cart.find(x => x.key === key);
+
+  if (found) {
     found.qty++;
   } else {
     cart.push({
@@ -473,6 +456,7 @@ function addModalItem(){
   document.getElementById("modal").classList.add("hidden");
   updateCart();
 }
+
 function selectQuickCategory(category) {
   selectedCategory = category;
   renderCategories();
@@ -483,138 +467,153 @@ function selectQuickCategory(category) {
     block: "start"
   });
 }
-function updateCart(){
-  document.getElementById("cartCount").textContent=cart.reduce((s,x)=>s+x.qty,0);
+
+function updateCart() {
+  document.getElementById("cartCount").textContent =
+    cart.reduce((s, x) => s + x.qty, 0);
+
   const cartMeta = document.getElementById("cartMeta");
 
-if (cartMeta) {
-  const cartQty = cart.reduce((s,x) => s + x.qty, 0);
-  const cartSum = cart.reduce((s,x) => s + x.price * x.qty, 0);
+  if (cartMeta) {
+    const cartQty = cart.reduce((s, x) => s + x.qty, 0);
+    const cartSum = cart.reduce((s, x) => s + x.price * x.qty, 0);
 
-  const word =
-    cartQty === 1 ? "позиция" :
-    cartQty >= 2 && cartQty <= 4 ? "позиции" :
-    "позиций";
+    const word =
+      cartQty === 1 ? "позиция" :
+      cartQty >= 2 && cartQty <= 4 ? "позиции" :
+      "позиций";
 
-  cartMeta.textContent =
-    cartQty + " " + word + " · " + rub(cartSum);
-}
-  const list=document.getElementById("cartItems");
-  list.innerHTML="";
-  cart.forEach((x,i)=>{
-    const row=document.createElement("div");
-    row.className="cart-row";
-    row.innerHTML=`
-  <div>
-    <strong>${x.name}</strong>
-    <div class="small">${x.option}</div>
-    <div>${rub(x.price*x.qty)}</div>
-  </div>
+    cartMeta.textContent =
+      cartQty + " " + word + " · " + rub(cartSum);
+  }
 
-  <div class="qty">
-    <button data-act="minus">−</button>
-    <span>${x.qty}</span>
-    <button data-act="plus">+</button>
-    <button data-act="delete" class="cart-delete">🗑</button>
-  </div>
-`;
-    row.querySelector('[data-act="minus"]').onclick=()=>{x.qty--;if(x.qty<=0)cart.splice(i,1);updateCart()};
-    row.querySelector('[data-act="plus"]').onclick=()=>{x.qty++;updateCart()};
-    row.querySelector('[data-act="delete"]').onclick=()=>{
-  cart.splice(i,1);
-  updateCart();
-};
+  const list = document.getElementById("cartItems");
+  list.innerHTML = "";
+
+  cart.forEach((x, i) => {
+    const row = document.createElement("div");
+    row.className = "cart-row";
+
+    row.innerHTML = `
+      <div>
+        <strong>${x.name}</strong>
+        <div class="small">${x.option}</div>
+        <div>${rub(x.price * x.qty)}</div>
+      </div>
+
+      <div class="qty">
+        <button data-act="minus">−</button>
+        <span>${x.qty}</span>
+        <button data-act="plus">+</button>
+        <button data-act="delete" class="cart-delete">🗑</button>
+      </div>
+    `;
+
+    row.querySelector('[data-act="minus"]').onclick = () => {
+      x.qty--;
+      if (x.qty <= 0) cart.splice(i, 1);
+      updateCart();
+    };
+
+    row.querySelector('[data-act="plus"]').onclick = () => {
+      x.qty++;
+      updateCart();
+    };
+
+    row.querySelector('[data-act="delete"]').onclick = () => {
+      cart.splice(i, 1);
+      updateCart();
+    };
+
     list.appendChild(row);
   });
-  const sub = cart.reduce((s,x) => s + x.price * x.qty, 0);
 
+  const sub = cart.reduce((s, x) => s + x.price * x.qty, 0);
 
-
-const loyaltyDiscount = getRedeemAmount();
+  const loyaltyDiscount = getRedeemAmount();
   const maxRedeemInfo = document.getElementById("loyaltyMaxRedeem");
 
-if (maxRedeemInfo) {
-  maxRedeemInfo.textContent =
-    "Сейчас можно списать до " + getMaxRedeem() + " ₽";
-}
-
-const discountActive =
-  lunchDiscountActive() && loyaltyDiscount === 0;
-
-const lunchSub = discountActive
-  ? sub - Math.round(sub * 0.2)
-  : sub;
-
-const goodsTotal = Math.max(
-  0,
-  lunchSub - loyaltyDiscount
-);
-
-
-
-const isDelivery =
-  document.querySelector('input[name="fulfillment"]:checked')?.value === "delivery";
-
-const freeDeliveryLimit = 2000;
-const progressBox = document.getElementById("deliveryProgress");
-const progressFill = document.getElementById("deliveryProgressFill");
-const progressText = document.getElementById("deliveryProgressText");
-const progressAmount = document.getElementById("deliveryProgressAmount");
-
-if (isDelivery) {
-  progressBox.classList.remove("hidden");
-
-  const progress = Math.min(goodsTotal / freeDeliveryLimit, 1);
-  progressFill.style.width = (progress * 100) + "%";
-
-  if (goodsTotal >= freeDeliveryLimit) {
-    progressText.textContent = "🎉 Бесплатная доставка!";
-    progressAmount.textContent =
-      rub(freeDeliveryLimit) + " / " + rub(freeDeliveryLimit);
-  } else {
-    const remaining = freeDeliveryLimit - goodsTotal;
-
-    progressText.textContent =
-      "До бесплатной доставки осталось " + rub(remaining);
-
-    progressAmount.textContent =
-      rub(goodsTotal) + " / " + rub(freeDeliveryLimit);
+  if (maxRedeemInfo) {
+    maxRedeemInfo.textContent =
+      "Сейчас можно списать до " + getMaxRedeem() + " ₽";
   }
-} else {
-  progressBox.classList.add("hidden");
-}
-const delivery =
-  isDelivery
-    ? (goodsTotal >= 2000 ? 0 : 200)
-    : 0;
 
-const loyaltyRow = document.getElementById("loyaltyDiscountRow");
-const loyaltyValue = document.getElementById("loyaltyDiscount");
+  const discountActive =
+    lunchDiscountActive() && loyaltyDiscount === 0;
 
-if (loyaltyDiscount > 0) {
-  loyaltyRow.classList.remove("hidden");
-  loyaltyValue.textContent = "−" + rub(loyaltyDiscount);
-} else {
-  loyaltyRow.classList.add("hidden");
-}
+  const lunchSub = discountActive
+    ? sub - Math.round(sub * 0.2)
+    : sub;
 
+  const goodsTotal = Math.max(
+    0,
+    lunchSub - loyaltyDiscount
+  );
 
-document.getElementById("subtotal").textContent =
-  discountActive
-    ? rub(lunchSub) + "  (скидка −20%)"
-    : rub(sub);
+  const isDelivery =
+    document.querySelector('input[name="fulfillment"]:checked')?.value === "delivery";
 
+  const freeDeliveryLimit = 2000;
 
-document.getElementById("deliveryFee").textContent =
-  isDelivery && goodsTotal >= 2000
-    ? "Бесплатно"
-    : rub(delivery);
+  const progressBox = document.getElementById("deliveryProgress");
+  const progressFill = document.getElementById("deliveryProgressFill");
+  const progressText = document.getElementById("deliveryProgressText");
+  const progressAmount = document.getElementById("deliveryProgressAmount");
 
-document.getElementById("total").textContent =
-  rub(goodsTotal + delivery);
-  
+  if (isDelivery) {
+    progressBox.classList.remove("hidden");
+
+    const progress = Math.min(goodsTotal / freeDeliveryLimit, 1);
+    progressFill.style.width = (progress * 100) + "%";
+
+    if (goodsTotal >= freeDeliveryLimit) {
+      progressText.textContent = "🎉 Бесплатная доставка!";
+      progressAmount.textContent =
+        rub(freeDeliveryLimit) + " / " + rub(freeDeliveryLimit);
+    } else {
+      const remaining = freeDeliveryLimit - goodsTotal;
+
+      progressText.textContent =
+        "До бесплатной доставки осталось " + rub(remaining);
+
+      progressAmount.textContent =
+        rub(goodsTotal) + " / " + rub(freeDeliveryLimit);
+    }
+
+  } else {
+    progressBox.classList.add("hidden");
+  }
+
+  const delivery =
+    isDelivery
+      ? (goodsTotal >= 2000 ? 0 : 200)
+      : 0;
+
+  const loyaltyRow = document.getElementById("loyaltyDiscountRow");
+  const loyaltyValue = document.getElementById("loyaltyDiscount");
+
+  if (loyaltyDiscount > 0) {
+    loyaltyRow.classList.remove("hidden");
+    loyaltyValue.textContent = "−" + rub(loyaltyDiscount);
+  } else {
+    loyaltyRow.classList.add("hidden");
+  }
+
+  document.getElementById("subtotal").textContent =
+    discountActive
+      ? rub(lunchSub) + "  (скидка −20%)"
+      : rub(sub);
+
+  document.getElementById("deliveryFee").textContent =
+    isDelivery && goodsTotal >= 2000
+      ? "Бесплатно"
+      : rub(delivery);
+
+  document.getElementById("total").textContent =
+    rub(goodsTotal + delivery);
 
   // === ДОПРОДАЖИ В КОРЗИНЕ ===
+
   const upsellBox = document.createElement("div");
 
   upsellBox.style.cssText =
@@ -672,8 +671,8 @@ document.getElementById("total").textContent =
 
     upsellItems.forEach(suggestion => {
       const item = menu.find(x => x.name === suggestion.name);
-      if (!item) return;
 
+      if (!item) return;
       if (cart.some(x => x.name === item.name)) return;
 
       const price = item.options
@@ -746,171 +745,193 @@ document.getElementById("total").textContent =
       list.appendChild(upsellBox);
     }
   }
+
   // === КОНЕЦ ДОПРОДАЖ ===
-  }
-function bind(){
-  document.getElementById("openCart").onclick=()=>{updateCart();document.getElementById("cartDrawer").classList.remove("hidden")};
-  document.getElementById("closeCart").onclick=()=>document.getElementById("cartDrawer").classList.add("hidden");
-  document.getElementById("modalClose").onclick=()=>document.getElementById("modal").classList.add("hidden");
-  document.getElementById("modalAdd").onclick=addModalItem;
-  document.querySelectorAll('input[name="fulfillment"]').forEach(r=>r.onchange=()=>{
-    const isDel=document.querySelector('input[name="fulfillment"]:checked').value==="delivery";
-    document.getElementById("deliveryFields").classList.toggle("hidden",!isDel);
-    updateCart();
-  });
-  document.getElementById("checkoutBtn").onclick=checkout;
-  
-const redeemInput = document.getElementById("loyaltyRedeemInput");
-const redeemMaxBtn = document.getElementById("redeemMaxBtn");
-
-if (redeemInput) {
-  redeemInput.addEventListener("input", () => {
-    updateCart();
-  });
 }
 
-if (redeemMaxBtn) {
-  redeemMaxBtn.addEventListener("click", () => {
-    const input = document.getElementById("loyaltyRedeemInput");
+function bind() {
+  document.getElementById("openCart").onclick = () => {
+    updateCart();
+    document.getElementById("cartDrawer").classList.remove("hidden");
+  };
 
-    if (input) {
-      input.value = getMaxRedeem();
+  document.getElementById("closeCart").onclick = () => {
+    document.getElementById("cartDrawer").classList.add("hidden");
+  };
+
+  document.getElementById("modalClose").onclick = () => {
+    document.getElementById("modal").classList.add("hidden");
+  };
+
+  document.getElementById("modalAdd").onclick = addModalItem;
+
+  document.querySelectorAll('input[name="fulfillment"]').forEach(r => {
+    r.onchange = () => {
+      const isDel =
+        document.querySelector('input[name="fulfillment"]:checked').value === "delivery";
+
+      document.getElementById("deliveryFields").classList.toggle("hidden", !isDel);
       updateCart();
-    }
+    };
   });
+
+  document.getElementById("checkoutBtn").onclick = checkout;
+
+  const redeemInput = document.getElementById("loyaltyRedeemInput");
+  const redeemMaxBtn = document.getElementById("redeemMaxBtn");
+
+  if (redeemInput) {
+    redeemInput.addEventListener("input", () => {
+      updateCart();
+    });
+  }
+
+  if (redeemMaxBtn) {
+    redeemMaxBtn.addEventListener("click", () => {
+      const input = document.getElementById("loyaltyRedeemInput");
+
+      if (input) {
+        input.value = getMaxRedeem();
+        updateCart();
+      }
+    });
+  }
+
+  const historyButton = document.getElementById("loyaltyHistoryBtn");
+
+  if (historyButton) {
+    historyButton.addEventListener("click", () => {
+      const panel = document.getElementById("loyaltyHistoryPanel");
+
+      if (panel && !panel.classList.contains("hidden")) {
+        panel.classList.add("hidden");
+        return;
+      }
+
+      loadLoyaltyHistory();
+    });
+  }
 }
 
-const historyButton = document.getElementById("loyaltyHistoryBtn");
+async function checkout() {
+  if (!cart.length) return alert("Корзина пустая.");
 
-if (historyButton) {
-  historyButton.addEventListener("click", () => {
-    const panel = document.getElementById("loyaltyHistoryPanel");
+  const fulfillment =
+    document.querySelector('input[name="fulfillment"]:checked').value;
 
-    if (panel && !panel.classList.contains("hidden")) {
-      panel.classList.add("hidden");
-      return;
-    }
+  const payment =
+    document.querySelector('input[name="payment"]:checked').value;
 
-    loadLoyaltyHistory();
-  });
-}
+  const name = document.getElementById("name").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const address = document.getElementById("address").value.trim();
+  const comment = document.getElementById("comment").value.trim();
 
-}
-async function checkout(){
-  if(!cart.length) return alert("Корзина пустая.");
+  if (!name || !phone) return alert("Укажите имя и телефон.");
+  if (fulfillment === "delivery" && !address) return alert("Укажите адрес доставки.");
 
-  const fulfillment=document.querySelector('input[name="fulfillment"]:checked').value;
-  const payment=document.querySelector('input[name="payment"]:checked').value;
-  const name=document.getElementById("name").value.trim();
-  const phone=document.getElementById("phone").value.trim();
-  const address=document.getElementById("address").value.trim();
-  const comment=document.getElementById("comment").value.trim();
+  const originalSubtotal = cart.reduce(
+    (sum, item) => sum + item.price * item.qty,
+    0
+  );
 
-  if(!name || !phone) return alert("Укажите имя и телефон.");
-  if(fulfillment==="delivery" && !address) return alert("Укажите адрес доставки.");
+  const loyaltyDiscount = getRedeemAmount();
 
- 
-const originalSubtotal = cart.reduce(
-  (sum, item) => sum + item.price * item.qty,
-  0
-);
+  const discountActive =
+    lunchDiscountActive() && loyaltyDiscount === 0;
 
-
-const loyaltyDiscount = getRedeemAmount();
-
-const discountActive =
-  lunchDiscountActive() && loyaltyDiscount === 0;
-
-const discount = discountActive
-  ? Math.round(originalSubtotal * 0.2)
-  : 0;
-
-const subtotalAfterLunch = originalSubtotal - discount;
-
-const goodsTotal = Math.max(
-  0,
-  subtotalAfterLunch - loyaltyDiscount
-);
-
-
-const fee =
-  fulfillment === "delivery"
-    ? (goodsTotal >= 2000 ? 0 : 200)
+  const discount = discountActive
+    ? Math.round(originalSubtotal * 0.2)
     : 0;
 
-const order = {
-  createdAt: new Date().toISOString(),
-  customer: { name, phone, address, comment },
-  fulfillment,
-  payment,
-  items: cart,
-  originalSubtotal,
-discount,
-loyaltyDiscount,
-subtotal: goodsTotal,
-deliveryFee: fee,
-total: goodsTotal + fee
-};
-  localStorage.setItem("av_last_order",JSON.stringify(order));
+  const subtotalAfterLunch = originalSubtotal - discount;
+
+  const goodsTotal = Math.max(
+    0,
+    subtotalAfterLunch - loyaltyDiscount
+  );
+
+  const fee =
+    fulfillment === "delivery"
+      ? (goodsTotal >= 2000 ? 0 : 200)
+      : 0;
+
+  const order = {
+    createdAt: new Date().toISOString(),
+    customer: { name, phone, address, comment },
+    fulfillment,
+    payment,
+    items: cart,
+    originalSubtotal,
+    discount,
+    loyaltyDiscount,
+    subtotal: goodsTotal,
+    deliveryFee: fee,
+    total: goodsTotal + fee
+  };
+
+  localStorage.setItem("av_last_order", JSON.stringify(order));
 
   let text =
-  "👤 Клиент: " + name + "\n" +
-  "📞 Телефон: " + phone + "\n\n" +
+    "👤 Клиент: " + name + "\n" +
+    "📞 Телефон: " + phone + "\n\n" +
 
-  "🛍 ЗАКАЗ:\n" +
-  cart.map(x =>
-    x.qty + "× " +
-    x.name +
-    (x.option ? " (" + x.option + ")" : "") +
-    " — " +
-    rub(x.price * x.qty)
-  ).join("\n") +
+    "🛍 ЗАКАЗ:\n" +
+    cart.map(x =>
+      x.qty + "× " +
+      x.name +
+      (x.option ? " (" + x.option + ")" : "") +
+      " — " +
+      rub(x.price * x.qty)
+    ).join("\n") +
 
-  "\n\n💵 Товары: " + rub(originalSubtotal) +
+    "\n\n💵 Товары: " + rub(originalSubtotal) +
 
-  (discountActive
-    ? "\n🔥 Скидка 20% (12:00–16:00 МСК): −" + rub(discount)
-    : "") +
-(loyaltyDiscount > 0
-  ? "\n🎁 Карта лояльности: −" + rub(loyaltyDiscount)
-  : "") +
-(fulfillment === "delivery"
-  ? "\n🚗 Доставка: " + (fee === 0 ? "Бесплатно" : rub(fee))
-  : "\n🚶 Самовывоз") +
+    (discountActive
+      ? "\n🔥 Скидка 20% (12:00–16:00 МСК): −" + rub(discount)
+      : "") +
 
-  "\n💰 ИТОГО: " + rub(order.total) +
+    (loyaltyDiscount > 0
+      ? "\n🎁 Карта лояльности: −" + rub(loyaltyDiscount)
+      : "") +
 
-  (fulfillment === "delivery"
-    ? "\n\n📍 Адрес: " + address
-    : "\n\n📍 Самовывоз: Вокзальная площадь, 1А (вход со стороны вокзала)") +
+    (fulfillment === "delivery"
+      ? "\n🚗 Доставка: " + (fee === 0 ? "Бесплатно" : rub(fee))
+      : "\n🚶 Самовывоз") +
 
-  "\n\n💳 Оплата: " +
-  (payment === "cash"
-    ? "Наличными при получении"
-    : "QR-кодом при получении") +
+    "\n💰 ИТОГО: " + rub(order.total) +
 
-  "\n\n💬 Комментарий: " + (comment || "Нет");
+    (fulfillment === "delivery"
+      ? "\n\n📍 Адрес: " + address
+      : "\n\n📍 Самовывоз: Вокзальная площадь, 1А (вход со стороны вокзала)") +
+
+    "\n\n💳 Оплата: " +
+    (payment === "cash"
+      ? "Наличными при получении"
+      : "QR-кодом при получении") +
+
+    "\n\n💬 Комментарий: " + (comment || "Нет");
+
   try {
-    
-const response = await fetch("/api/order", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json"
-  },
-  body: JSON.stringify({
-    text: text,
-    initData: tg?.initData || "",
-    telegramUserId: tg?.initDataUnsafe?.user?.id || null,
-    originalSubtotal: originalSubtotal,
-    pointsToRedeem: loyaltyDiscount,
-    deliveryFee: fee,
-    fulfillment: fulfillment,
-    payment: payment,
-    customer: { name, phone, address, comment },
-    items: cart,
-    total: goodsTotal + fee
-  })
-});
+    const response = await fetch("/api/order", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        text: text,
+        initData: tg?.initData || "",
+        telegramUserId: tg?.initDataUnsafe?.user?.id || null,
+        originalSubtotal: originalSubtotal,
+        pointsToRedeem: loyaltyDiscount,
+        deliveryFee: fee,
+        fulfillment: fulfillment,
+        payment: payment,
+        customer: { name, phone, address, comment },
+        items: cart,
+        total: goodsTotal + fee
+      })
+    });
 
     const result = await response.json();
 
@@ -919,19 +940,24 @@ const response = await fetch("/api/order", {
       alert("Заказ сформирован, но не удалось отправить сотрудникам.");
       return;
     }
-cart = [];
-updateCart();
-document.getElementById("cartDrawer").classList.add("hidden");
+
+    cart = [];
+    updateCart();
+
+    document.getElementById("cartDrawer").classList.add("hidden");
+
     alert(
-  "✅ Заказ успешно оформлен!\n\n" +
-  "Мы получили ваш заказ и передали его сотрудникам.\n" +
-  "Подробности заказа отправлены вам в Telegram."
-);
+      "✅ Заказ успешно оформлен!\n\n" +
+      "Мы получили ваш заказ и передали его сотрудникам.\n" +
+      "Подробности заказа отправлены вам в Telegram."
+    );
+
   } catch (error) {
     console.error(error);
     alert("Заказ сформирован, но произошла ошибка при отправке.");
   }
 }
+
 boot();
 
 function bindLoyaltyRules() {
@@ -939,6 +965,7 @@ function bindLoyaltyRules() {
   const openBtn = document.getElementById("loyaltyRulesBtn");
   const closeBtn = document.getElementById("loyaltyRulesClose");
   const backBtn = document.getElementById("loyaltyRulesBack");
+
   if (!modal || !openBtn) return;
 
   const close = () => {
@@ -946,81 +973,87 @@ function bindLoyaltyRules() {
     document.body.classList.remove("loyalty-rules-open");
     openBtn.focus();
   };
+
   openBtn.addEventListener("click", () => {
     modal.classList.remove("hidden");
     document.body.classList.add("loyalty-rules-open");
     if (closeBtn) closeBtn.focus();
   });
+
   if (closeBtn) closeBtn.addEventListener("click", close);
   if (backBtn) backBtn.addEventListener("click", close);
+
   modal.addEventListener("click", event => {
     if (event.target === modal) close();
   });
+
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && !modal.classList.contains("hidden")) close();
   });
-  
-/* ===== AV REAL WINTER SNOW ===== */
 
-(() => {
-  const snowContainer = document.getElementById("winterSnow");
+  /* ===== AV REAL WINTER SNOW ===== */
 
-  if (!snowContainer || snowContainer.dataset.initialized) return;
+  (() => {
+    const snowContainer = document.getElementById("winterSnow");
 
-  snowContainer.dataset.initialized = "true";
+    if (!snowContainer || snowContainer.dataset.initialized) return;
 
-  const style = document.createElement("style");
+    snowContainer.dataset.initialized = "true";
 
-  style.textContent = `
-    #winterSnow {
-      position: fixed !important;
-      inset: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      overflow: hidden !important;
-      pointer-events: none !important;
-      z-index: 2147483647 !important;
-    }
+    const style = document.createElement("style");
 
-    .av-snowflake {
-      position: absolute;
-      top: -20px;
-      color: white;
-      pointer-events: none;
-      user-select: none;
-      text-shadow: 0 0 4px rgba(255,255,255,.5);
-      animation: avSnowMove linear infinite;
-    }
-
-    @keyframes avSnowMove {
-      0% {
-        transform: translate3d(0, -10vh, 0) rotate(0deg);
+    style.textContent = `
+      #winterSnow {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        z-index: 2147483647 !important;
       }
 
-      100% {
-        transform: translate3d(var(--snow-drift), 110vh, 0) rotate(360deg);
+      .av-snowflake {
+        position: absolute;
+        top: -20px;
+        color: white;
+        pointer-events: none;
+        user-select: none;
+        text-shadow: 0 0 4px rgba(255,255,255,.5);
+        animation: avSnowMove linear infinite;
       }
+
+      @keyframes avSnowMove {
+        0% {
+          transform: translate3d(0, -10vh, 0) rotate(0deg);
+        }
+
+        100% {
+          transform: translate3d(var(--snow-drift), 110vh, 0) rotate(360deg);
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
+
+    for (let i = 0; i < 50; i++) {
+      const flake = document.createElement("span");
+
+      flake.className = "av-snowflake";
+      flake.textContent = "❄";
+
+      flake.style.left = Math.random() * 100 + "%";
+      flake.style.fontSize = (8 + Math.random() * 14) + "px";
+      flake.style.opacity = 0.3 + Math.random() * 0.7;
+      flake.style.animationDuration = (7 + Math.random() * 13) + "s";
+      flake.style.animationDelay = (-Math.random() * 20) + "s";
+
+      flake.style.setProperty(
+        "--snow-drift",
+        (Math.random() * 120 - 60) + "px"
+      );
+
+      snowContainer.appendChild(flake);
     }
-  `;
-
-  document.head.appendChild(style);
-
-  for (let i = 0; i < 50; i++) {
-    const flake = document.createElement("span");
-
-    flake.className = "av-snowflake";
-    flake.textContent = "❄";
-
-    flake.style.left = Math.random() * 100 + "%";
-    flake.style.fontSize = (8 + Math.random() * 14) + "px";
-    flake.style.opacity = 0.3 + Math.random() * 0.7;
-    flake.style.animationDuration = (7 + Math.random() * 13) + "s";
-    flake.style.animationDelay = (-Math.random() * 20) + "s";
-    flake.style.setProperty(
-      "--snow-drift",
-      (Math.random() * 120 - 60) + "px"
-    );
-    snowContainer.appendChild(flake);
-  }
-})();
+  })();
 }
