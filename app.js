@@ -268,7 +268,77 @@ async function loadLoyaltyHistory() {
     list.textContent = "Ошибка загрузки истории. Попробуйте позже.";
   }
 }
+function renderFeaturedToday() {
+  const section = document.getElementById("featuredToday");
+  const grid = document.getElementById("featuredTodayGrid");
 
+  if (!section || !grid) return;
+
+  const featured = [
+    {
+      label: "Завтраки",
+      keywords: ["завтрак"]
+    },
+    {
+      label: "Бургеры",
+      keywords: ["бургер"]
+    },
+    {
+      label: "Хот-доги",
+      keywords: ["хот-дог", "хотдог"]
+    }
+  ];
+
+  grid.innerHTML = "";
+
+  featured.forEach(({ label, keywords }) => {
+    const item = menu.find(x =>
+      keywords.some(k =>
+        String(x.category || "").toLowerCase().includes(k)
+      )
+    );
+
+    if (!item) return;
+
+    const card = document.createElement("article");
+    card.className = "featured-today-card";
+
+    const tag = document.createElement("div");
+    tag.className = "featured-today-tag";
+    tag.textContent = label;
+
+    const name = document.createElement("h3");
+    name.textContent = item.name;
+
+    const desc = document.createElement("p");
+    desc.textContent = item.description || "";
+
+    const price = document.createElement("div");
+    price.className = "featured-today-price";
+
+    const basePrice = item.options
+      ? Math.min(...item.options.map(o => o.price))
+      : item.price;
+
+    price.textContent =
+      (item.options ? "от " : "") +
+      rub(lunchDiscountActive()
+        ? Math.round(basePrice * 0.8)
+        : basePrice
+      );
+
+    const button = document.createElement("button");
+    button.className = "featured-today-add";
+    button.type = "button";
+    button.textContent = "Выбрать";
+    button.onclick = () => openItem(item);
+
+    card.append(tag, name, desc, price, button);
+    grid.appendChild(card);
+  });
+
+  section.classList.toggle("hidden", grid.children.length === 0);
+}
 async function boot() {
   try {
     menu = await fetch("menu.json").then(r => r.json());
