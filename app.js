@@ -310,34 +310,6 @@ async function loadLoyaltyHistory() {
   section.classList.toggle("hidden", grid.children.length === 0);
 }
 
-function renderFeaturedToday() {
-  const section = document.getElementById("featuredToday");
-  const grid = document.getElementById("featuredTodayGrid");
-
-  if (!section || !grid) return;
-
-  const featured = [
-    {
-      label: "Завтраки",
-      keywords: ["завтрак"]
-    },
-    {
-      label: "Бургеры",
-      keywords: ["бургер"]
-    },
-    {
-      label: "Хот-доги",
-      keywords: ["хот-дог", "хотдог"]
-    }
-  ];
-  grid.innerHTML = "";
-
-  featured.forEach(({ label, keywords }) => {
-    const item = menu.find(x =>
-      keywords.some(k =>
-        String(x.category || "").toLowerCase().includes(k)
-      )
-    );
 async function boot() {
   try {
     menu = await fetch("menu.json").then(r => r.json());
