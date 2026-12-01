@@ -268,48 +268,6 @@ async function loadLoyaltyHistory() {
     list.textContent = "Ошибка загрузки истории. Попробуйте позже.";
   }
 }
-    if (!item) return;
-
-    const card = document.createElement("article");
-    card.className = "featured-today-card";
-
-    const tag = document.createElement("div");
-    tag.className = "featured-today-tag";
-    tag.textContent = label;
-
-    const name = document.createElement("h3");
-    name.textContent = item.name;
-
-    const desc = document.createElement("p");
-    desc.textContent = item.description || "";
-
-    const price = document.createElement("div");
-    price.className = "featured-today-price";
-
-    const basePrice = item.options
-      ? Math.min(...item.options.map(o => o.price))
-      : item.price;
-
-    price.textContent =
-      (item.options ? "от " : "") +
-      rub(lunchDiscountActive()
-        ? Math.round(basePrice * 0.8)
-        : basePrice
-      );
-
-    const button = document.createElement("button");
-    button.className = "featured-today-add";
-    button.type = "button";
-    button.textContent = "Выбрать";
-    button.onclick = () => openItem(item);
-
-    card.append(tag, name, desc, price, button);
-    grid.appendChild(card);
-  });
-
-  section.classList.toggle("hidden", grid.children.length === 0);
-}
-
 async function boot() {
   try {
     menu = await fetch("menu.json").then(r => r.json());
@@ -321,10 +279,9 @@ async function boot() {
     selectedCategory = menu[0]?.category || "";
 
     renderCategories();
-renderMenu();
-renderFeaturedToday();
-bind();
-bindLoyaltyRules();
+    renderMenu();
+    bind();
+    bindLoyaltyRules();
 
     const promo = document.getElementById("lunchPromo");
 
@@ -509,7 +466,6 @@ function selectQuickCategory(category) {
     block: "start"
   });
 }
-
 function updateCart() {
   document.getElementById("cartCount").textContent =
     cart.reduce((s, x) => s + x.qty, 0);
@@ -790,7 +746,6 @@ function updateCart() {
 
   // === КОНЕЦ ДОПРОДАЖ ===
 }
-
 function bind() {
   document.getElementById("openCart").onclick = () => {
     updateCart();
@@ -1001,7 +956,6 @@ async function checkout() {
 }
 
 boot();
-
 function bindLoyaltyRules() {
   const modal = document.getElementById("loyaltyRulesModal");
   const openBtn = document.getElementById("loyaltyRulesBtn");
