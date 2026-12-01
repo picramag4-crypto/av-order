@@ -350,9 +350,10 @@ async function boot() {
     selectedCategory = menu[0]?.category || "";
 
     renderCategories();
-    renderMenu();
-    bind();
-    bindLoyaltyRules();
+renderMenu();
+renderFeaturedToday();
+bind();
+bindLoyaltyRules();
 
     const promo = document.getElementById("lunchPromo");
 
