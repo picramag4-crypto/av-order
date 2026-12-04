@@ -1,3 +1,8 @@
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
 
 function isLunchDiscountTime() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -7,17 +12,9 @@ function isLunchDiscountTime() {
     hourCycle: "h23"
   }).formatToParts(new Date());
 
-  const weekday = parts.find(
-    part => part.type === "weekday"
-  )?.value;
-
-  const hour = Number(
-    parts.find(part => part.type === "hour")?.value
-  );
-
-  const isWeekday = [
-    "Mon", "Tue", "Wed", "Thu", "Fri"
-  ].includes(weekday);
+  const weekday = parts.find(part => part.type === "weekday")?.value;
+  const hour = Number(parts.find(part => part.type === "hour")?.value);
+  const isWeekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday);
 
   return isWeekday && hour >= 12 && hour < 16;
 }
@@ -25,7 +22,10 @@ function isLunchDiscountTime() {
 async function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json" }
+    headers: {
+      "Content-Type": "application/json",
+      ...CORS_HEADERS
+    }
   });
 }
 
@@ -39,7 +39,7 @@ async function verifyTelegramInitData(initData, botToken) {
 
     if (!receivedHash) return null;
 
-   params.delete("hash");
+    params.delete("hash");
 
     const dataCheckString = [...params.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -70,13 +70,15 @@ async function verifyTelegramInitData(initData, botToken) {
       ["sign"]
     );
 
-    const calculatedHash = [...new Uint8Array(
-      await crypto.subtle.sign(
-        "HMAC",
-        validationKey,
-        encoder.encode(dataCheckString)
+    const calculatedHash = [
+      ...new Uint8Array(
+        await crypto.subtle.sign(
+          "HMAC",
+          validationKey,
+          encoder.encode(dataCheckString)
+        )
       )
-    )]
+    ]
       .map(byte => byte.toString(16).padStart(2, "0"))
       .join("");
 
@@ -105,6 +107,13 @@ async function verifyTelegramInitData(initData, botToken) {
 
 export default {
   async fetch(request) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: CORS_HEADERS
+      });
+    }
+
     if (request.method !== "POST") {
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
@@ -116,10 +125,7 @@ export default {
       const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
       if (!token) {
-        return jsonResponse(
-          { error: "Telegram token is missing" },
-          500
-        );
+        return jsonResponse({ error: "Telegram token is missing" }, 500);
       }
 
       const order = await request.json();
@@ -128,8 +134,6 @@ export default {
         return jsonResponse({ error: "Order text is missing" }, 400);
       }
 
-      // Не доверяем telegramUserId из тела запроса:
-      // пользователь определяется по проверенным данным Telegram.
       const telegramUserId = await verifyTelegramInitData(
         order.initData,
         token
@@ -137,24 +141,13 @@ export default {
 
       const orderId = crypto.randomUUID();
 
-console.log("Order loyalty diagnostics", {
-  hasInitData: Boolean(order.initData),
-  verifiedTelegramUser: Boolean(telegramUserId),
-  hasPointsToRedeem: order.pointsToRedeem !== undefined,
-  hasSupabaseConfig: Boolean(supabaseUrl && supabaseKey)
-});
+      if (Number(order.pointsToRedeem || 0) > 0 && !telegramUserId) {
+        return jsonResponse(
+          { error: "Telegram verification required to redeem points" },
+          401
+        );
+      }
 
-      
-      // Сервер самостоятельно рассчитывает скидку и сумму товаров.
-      if (
-  Number(order.pointsToRedeem || 0) > 0 &&
-  !telegramUserId
-) {
-  return jsonResponse(
-    { error: "Telegram verification required to redeem points" },
-    401
-  );
-}
       if (telegramUserId && order.pointsToRedeem !== undefined) {
         if (!supabaseUrl || !supabaseKey) {
           return jsonResponse(
@@ -172,13 +165,9 @@ console.log("Order loyalty diagnostics", {
           !Number.isSafeInteger(pointsToRedeem) ||
           pointsToRedeem < 0
         ) {
-          return jsonResponse(
-            { error: "Invalid loyalty order values" },
-            400
-          );
+          return jsonResponse({ error: "Invalid loyalty order values" }, 400);
         }
 
-        // Бонусы и обеденная скидка взаимоисключающие.
         const lunchDiscountApplied =
           pointsToRedeem === 0 && isLunchDiscountTime();
 
@@ -188,7 +177,6 @@ console.log("Order loyalty diagnostics", {
 
         const goodsTotal = originalSubtotal - discount;
 
-        // Проверяем лимит списания на сервере.
         if (pointsToRedeem > Math.floor(goodsTotal * 0.2)) {
           return jsonResponse(
             {
@@ -199,52 +187,45 @@ console.log("Order loyalty diagnostics", {
           );
         }
 
-       
-const rpcResponse = await fetch(
-  `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/redeem_loyalty_points`,
-  {
-    method: "POST",
-    headers: {
-      apikey: supabaseKey,
-      Authorization: `Bearer ${supabaseKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      p_order_id: orderId,
-      p_telegram_user_id: telegramUserId,
-      p_goods_total: goodsTotal,
-      p_points_to_redeem: pointsToRedeem,
-      p_lunch_discount_applied: lunchDiscountApplied
-    })
-  }
-);
+        const rpcResponse = await fetch(
+          `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/redeem_loyalty_points`,
+          {
+            method: "POST",
+            headers: {
+              apikey: supabaseKey,
+              Authorization: `Bearer ${supabaseKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              p_order_id: orderId,
+              p_telegram_user_id: telegramUserId,
+              p_goods_total: goodsTotal,
+              p_points_to_redeem: pointsToRedeem,
+              p_lunch_discount_applied: lunchDiscountApplied
+            })
+          }
+        );
 
-const rpcData = await rpcResponse.json().catch(() => null);
+        const rpcData = await rpcResponse.json().catch(() => null);
 
-if (!rpcResponse.ok || rpcData?.success !== true) {
-  console.error("Loyalty redemption failed:", rpcData);
+        if (!rpcResponse.ok || rpcData?.success !== true) {
+          console.error("Loyalty redemption failed:", rpcData);
 
-  return jsonResponse(
-    {
-      error: "Loyalty operation failed",
-      details: rpcData
-    },
-    400
-  );
-}
-}
+          return jsonResponse(
+            {
+              error: "Loyalty operation failed",
+              details: rpcData
+            },
+            400
+          );
+        }
+      }
 
-// Отправка заказа сотрудникам
-const telegramUrl =
-  `https://api.telegram.org/bot${token}/sendMessage`;
+      const telegramUrl = `https://telegram.org{token}/sendMessage`;
 
-const staffText =
-  "🍔 НОВЫЙ ЗАКАЗ\n" +
-  `🧾 № ${orderId}\n\n` +
-  order.text;
+      const staffText =
+        "🍔 НОВЫЙ ЗАКАЗ\n" + `🧾 № ${orderId}\n\n` + order.text;
 
-
-      // Сначала отправляем заказ сотрудникам.
       const staffResponse = await fetch(telegramUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -269,8 +250,6 @@ const staffText =
       if (!staffResponse.ok || !staffData.ok) {
         console.error("Telegram staff message failed:", staffData);
 
-        // Если бонусы уже списаны, заказ нельзя просто забыть:
-        // сообщаем об ошибке для ручной проверки и возврата.
         return jsonResponse(
           {
             error: "Telegram error",
@@ -282,8 +261,6 @@ const staffText =
         );
       }
 
-      // Подтверждение отправляем только пользователю,
-      // которого удалось проверить через Telegram initData.
       if (telegramUserId) {
         const customerText =
           "✅ Ваш заказ получен!\n\n" +
