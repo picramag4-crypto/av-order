@@ -221,7 +221,7 @@ export default {
         }
       }
 
-      const telegramUrl = `https://telegram.org{token}/sendMessage`;
+      const telegramUrl = ["https://", "api.telegram.org", "/bot", token, "/sendMessage"].join("");
 
       const staffText =
         "🍔 НОВЫЙ ЗАКАЗ\n" + `🧾 № ${orderId}\n\n` + order.text;
