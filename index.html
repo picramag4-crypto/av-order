@@ -44,20 +44,23 @@
     </button>
 
   </section>
-  <!-- Витрина: Сегодня в АВ -->
+
+  <!-- Витрина: Мексиканская неделя -->
   <section id="featuredToday" class="featured-today-section hidden">
 
     <div class="featured-today-heading">
       <div>
-        <span class="featured-eyebrow">ПОПРОБУЙТЕ</span>
-        <h2>Сегодня в АВ</h2>
+        <span class="featured-eyebrow">СПЕЦИАЛЬНОЕ МЕНЮ</span>
+        <h2>Мексиканская неделя 🌶️</h2>
       </div>
-      <p>Наши рекомендации</p>
+      <p>Яркие вкусы этой недели</p>
     </div>
 
     <div id="featuredTodayGrid" class="featured-today-grid"></div>
+    <button id="featuredMenuButton" class="featured-menu-button" type="button">Смотреть всё меню →</button>
 
   </section>
+
   <div id="lunchPromo" class="hidden">
     🔥 Счастливые часы: скидка 20% на всё меню
     <div id="promoTimer"></div>
@@ -134,15 +137,9 @@
         <p>Любимые позиции</p>
       </div>
 
-      <div
-        id="categories"
-        class="categories">
-      </div>
+      <div id="categories" class="categories"></div>
 
-      <section
-        id="menu"
-        class="menu-grid">
-      </section>
+      <section id="menu" class="menu-grid"></section>
 
     </section>
 
@@ -249,15 +246,8 @@
         <div class="choice-group">
 
           <label class="choice-card">
-            <input
-              type="radio"
-              name="fulfillment"
-              value="pickup"
-              checked
-            >
-
+            <input type="radio" name="fulfillment" value="pickup" checked>
             <span class="choice-icon">🚶</span>
-
             <span class="choice-text">
               <strong>Самовывоз</strong>
               <small>Бесплатно</small>
@@ -265,14 +255,8 @@
           </label>
 
           <label class="choice-card">
-            <input
-              type="radio"
-              name="fulfillment"
-              value="delivery"
-            >
-
+            <input type="radio" name="fulfillment" value="delivery">
             <span class="choice-icon">🚗</span>
-
             <span class="choice-text">
               <strong>Доставка</strong>
               <small>200 ₽ · от 2 000 ₽ бесплатно</small>
@@ -282,32 +266,15 @@
         </div>
 
         <div id="deliveryFields" class="hidden">
-          <input
-            id="address"
-            placeholder="Адрес доставки в Электрогорске"
-          >
+          <input id="address" placeholder="Адрес доставки в Электрогорске">
         </div>
 
         <h3>Контакты</h3>
 
         <div class="contact-fields">
-
-          <input
-            id="name"
-            placeholder="Ваше имя"
-          >
-
-          <input
-            id="phone"
-            placeholder="+7 ___ ___-__-__"
-            inputmode="tel"
-          >
-
-          <textarea
-            id="comment"
-            placeholder="Комментарий к заказу"
-          ></textarea>
-
+          <input id="name" placeholder="Ваше имя">
+          <input id="phone" placeholder="+7 ___ ___-__-__" inputmode="tel">
+          <textarea id="comment" placeholder="Комментарий к заказу"></textarea>
         </div>
 
         <h3>Оплата при получении</h3>
@@ -315,15 +282,8 @@
         <div class="choice-group payment-group">
 
           <label class="choice-card">
-            <input
-              type="radio"
-              name="payment"
-              value="cash"
-              checked
-            >
-
+            <input type="radio" name="payment" value="cash" checked>
             <span class="choice-icon">💵</span>
-
             <span class="choice-text">
               <strong>Наличными</strong>
               <small>При получении</small>
@@ -331,14 +291,8 @@
           </label>
 
           <label class="choice-card">
-            <input
-              type="radio"
-              name="payment"
-              value="qr"
-            >
-
+            <input type="radio" name="payment" value="qr">
             <span class="choice-icon">📱</span>
-
             <span class="choice-text">
               <strong>QR-кодом</strong>
               <small>При получении</small>
@@ -347,11 +301,7 @@
 
         </div>
 
-        <button
-          id="checkoutBtn"
-          class="primary checkout-main-btn"
-          type="button"
-        >
+        <button id="checkoutBtn" class="primary checkout-main-btn" type="button">
           Оформить заказ
         </button>
 
@@ -365,29 +315,13 @@
   </div>
 
   <div id="modal" class="modal hidden">
-
     <div class="modal-card">
-
-      <button
-        id="modalClose"
-        class="modal-close">
-        ✕
-      </button>
-
+      <button id="modalClose" class="modal-close">✕</button>
       <h3 id="modalTitle"></h3>
-
       <p id="modalDesc"></p>
-
       <div id="modalOptions"></div>
-
-      <button
-        id="modalAdd"
-        class="primary">
-        Добавить в корзину
-      </button>
-
+      <button id="modalAdd" class="primary">Добавить в корзину</button>
     </div>
-
   </div>
 
   <script src="app.js"></script>
