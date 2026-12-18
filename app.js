@@ -268,6 +268,68 @@ async function loadLoyaltyHistory() {
     list.textContent = "Ошибка загрузки истории. Попробуйте позже.";
   }
 }
+function renderMexicanShowcase() {
+  const section = document.getElementById("featuredToday");
+  const grid = document.getElementById("featuredTodayGrid");
+  const menuButton = document.getElementById("featuredMenuButton");
+
+  if (!section || !grid) return;
+
+  const featuredNames = [
+    "Бургер Мехико",
+    "Кессадилья с курицей",
+    "Сальса Чеддер Фри"
+  ];
+
+  const featuredItems = featuredNames
+    .map(name => menu.find(item =>
+      item.category === "Мексика" &&
+      item.name.trim() === name
+    ))
+    .filter(Boolean);
+
+  if (!featuredItems.length) {
+    section.classList.add("hidden");
+    return;
+  }
+
+  grid.innerHTML = "";
+
+  featuredItems.forEach(item => {
+    const card = document.createElement("article");
+    card.className = "featured-today-card";
+
+    const tag = document.createElement("span");
+    tag.className = "featured-today-tag";
+    tag.textContent = "МЕКСИКАНСКАЯ НЕДЕЛЯ";
+
+    const title = document.createElement("h3");
+    title.textContent = item.name;
+
+    const description = document.createElement("p");
+    description.textContent = item.description || "";
+
+    const price = document.createElement("div");
+    price.className = "featured-today-price";
+    price.textContent = rub(item.price);
+
+    const addButton = document.createElement("button");
+    addButton.className = "featured-today-add";
+    addButton.type = "button";
+    addButton.textContent = "Выбрать";
+    addButton.onclick = () => openItem(item);
+
+    card.append(tag, title, description, price, addButton);
+    grid.appendChild(card);
+  });
+
+  if (menuButton) {
+    menuButton.onclick = () => selectQuickCategory("Мексика");
+  }
+
+  section.classList.remove("hidden");
+}
+
 async function boot() {
   try {
     menu = await fetch("menu.json").then(r => r.json());
@@ -278,6 +340,7 @@ async function boot() {
 
     selectedCategory = menu[0]?.category || "";
 
+    renderMexicanShowcase();
     renderCategories();
     renderMenu();
     bind();
