@@ -15,6 +15,9 @@ function lunchDiscountActive() {
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
+    month: "numeric",
+    day: "numeric",
+    year: "numeric",
     hour12: false
   }).formatToParts(new Date());
 
@@ -25,16 +28,27 @@ function lunchDiscountActive() {
   const weekday =
     parts.find(x => x.type === "weekday").value;
 
+  const year = Number(
+    parts.find(x => x.type === "year").value
+  );
+
+  const month = Number(
+    parts.find(x => x.type === "month").value
+  );
+
+  const day = Number(
+    parts.find(x => x.type === "day").value
+  );
+
+  // Временно отключаем скидку со 2 по 10 января 2027 года
+  if (year === 2027 && month === 1 && day >= 2 && day <= 10) {
+    return false;
+  }
+
   const weekend =
     weekday === "Sat" || weekday === "Sun";
 
   return !weekend && hour >= 12 && hour < 16;
-}
-
-function discountedAmount(amount) {
-  return lunchDiscountActive()
-    ? Math.round(amount * 0.8)
-    : amount;
 }
 
 function updatePromoTimer() {
@@ -270,66 +284,11 @@ async function loadLoyaltyHistory() {
 }
 function renderMexicanShowcase() {
   const section = document.getElementById("featuredToday");
-  const grid = document.getElementById("featuredTodayGrid");
-  const menuButton = document.getElementById("featuredMenuButton");
 
-  if (!section || !grid) return;
-
-  const featuredNames = [
-    "Бургер Мехико",
-    "Кессадилья с курицей",
-    "Сальса Чеддер Фри"
-  ];
-
-  const featuredItems = featuredNames
-    .map(name => menu.find(item =>
-      item.category === "Мексика" &&
-      item.name.trim() === name
-    ))
-    .filter(Boolean);
-
-  if (!featuredItems.length) {
+  if (section) {
     section.classList.add("hidden");
-    return;
   }
-
-  grid.innerHTML = "";
-
-  featuredItems.forEach(item => {
-    const card = document.createElement("article");
-    card.className = "featured-today-card";
-
-    const tag = document.createElement("span");
-    tag.className = "featured-today-tag";
-    tag.textContent = "МЕКСИКАНСКАЯ НЕДЕЛЯ";
-
-    const title = document.createElement("h3");
-    title.textContent = item.name;
-
-    const description = document.createElement("p");
-    description.textContent = item.description || "";
-
-    const price = document.createElement("div");
-    price.className = "featured-today-price";
-    price.textContent = rub(item.price);
-
-    const addButton = document.createElement("button");
-    addButton.className = "featured-today-add";
-    addButton.type = "button";
-    addButton.textContent = "Выбрать";
-    addButton.onclick = () => openItem(item);
-
-    card.append(tag, title, description, price, addButton);
-    grid.appendChild(card);
-  });
-
-  if (menuButton) {
-    menuButton.onclick = () => selectQuickCategory("Мексика");
-  }
-
-  section.classList.remove("hidden");
 }
-
 async function boot() {
   try {
     menu = await fetch("menu.json").then(r => r.json());
